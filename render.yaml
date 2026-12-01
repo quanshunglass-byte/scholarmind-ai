@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: scholarmind-ai
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: SCHOLAR_TOKEN
+        generateValue: true
+      - key: SCHOLAR_PASSWORD
+        sync: false
