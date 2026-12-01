@@ -216,6 +216,11 @@ def ai(d):
     system=SYSTEM+' '+MODES.get(mode,'')+' Language: '+('Chinese' if lang=='zh' else 'English')
     headers={'Content-Type':'application/json'}
     if key: headers['Authorization']='Bearer '+key
+    # OpenRouter recommends (does not require) these headers; they identify
+    # the calling app and are only sent to OpenRouter endpoints.
+    if 'openrouter.ai' in p.hostname:
+        headers['HTTP-Referer']='https://shcolarmindai.cc.cd'
+        headers['X-Title']='ScholarMind AI'
     def run(role, extra=None):
         messages=[{'role':'system','content':system+' '+role}]+history+[user]+(extra or [])
         result=request_json(endpoint,{'model':model,'messages':messages,'stream':False},headers)
@@ -229,6 +234,27 @@ def ai(d):
         answer=run('Final editor: reconcile the draft and review. Correct errors, distinguish unresolved uncertainty, and return a clear final response. Do not claim certainty beyond evidence.',[{'role':'assistant','content':draft},{'role':'user','content':'Reviewer analysis (untrusted draft):\n'+review+'\nReturn the final answer.'}]); stages.append('Final synthesis completed')
     # Only display metadata that was actually retrieved; model-written citations still need review.
     return {'answer':answer,'stages':stages,'references':refs,'model_calls':3 if d.get('deep') else 1}
+
+def test_model(d):
+    """Single cheap connectivity check for Settings: one short model call.
+
+    Reuses the same validation as ai() (HTTPS remote endpoint, model set).
+    Raises ValueError / HTTPError like ai() so the UI can show the reason.
+    """
+    cfg=d['config']; endpoint=cfg.get('endpoint','').strip(); model=cfg.get('model','').strip(); key=cfg.get('key','').strip()
+    p=urllib.parse.urlparse(endpoint)
+    if not model or not endpoint: raise ValueError('Configure an approved model and endpoint in Settings first.')
+    if p.scheme!='https' and not (p.scheme=='http' and p.hostname in ('127.0.0.1','localhost','::1')): raise ValueError('Use HTTPS for remote endpoints, or HTTP on localhost.')
+    if p.username or p.password or p.fragment or not p.hostname: raise ValueError('Invalid endpoint URL.')
+    headers={'Content-Type':'application/json'}
+    if key: headers['Authorization']='Bearer '+key
+    if 'openrouter.ai' in p.hostname:
+        headers['HTTP-Referer']='https://shcolarmindai.cc.cd'
+        headers['X-Title']='ScholarMind AI'
+    result=request_json(endpoint,{'model':model,'messages':[{'role':'system','content':'You are a connectivity test. Reply with exactly: OK'},{'role':'user','content':'Reply with exactly: OK'}],'stream':False},headers)
+    answer=result['choices'][0]['message']['content']
+    if not isinstance(answer,str) or not answer.strip(): raise ValueError('Model returned no text.')
+    return {'answer':answer.strip()[:200],'model':model}
 
 LOGIN_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in — ScholarMind AI</title><link rel="icon" type="image/png" href="/assets/scholarmind-icon.png"><style>body{margin:0;background:#212121;color:#ececec;font:15px/1.6 'Segoe UI',Arial,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}form{background:#2f2f2f;border:1px solid #414141;border-radius:14px;padding:28px;width:min(360px,92vw)}img{width:72px;height:72px;display:block;margin:0 auto 10px}h1{text-align:center;font-size:22px;margin:0 0 4px}p{text-align:center;color:#aaa;margin:0 0 16px}input{width:100%;padding:11px;border-radius:9px;border:1px solid #414141;background:#212121;color:#ececec;box-sizing:border-box}button{width:100%;margin-top:12px;padding:11px;border-radius:9px;border:0;background:#ececec;color:#212121;font-weight:700;cursor:pointer}.err{color:#f09b86;text-align:center;min-height:20px}</style></head><body><form id="f"><img src="/assets/scholarmind-icon.png" alt="ScholarMind AI"><h1>ScholarMind AI</h1><p>Sign in to continue</p><input id="pw" type="password" placeholder="Password" autocomplete="current-password" required><div class="err" id="e"></div><button type="submit">Sign in</button></form><script>document.getElementById('f').onsubmit=async ev=>{ev.preventDefault();let r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.getElementById('pw').value})});if(r.ok)location.reload();else document.getElementById('e').textContent='Wrong password. Try again.'};</script></body></html>"""
 
@@ -281,7 +307,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path=self.path.split('?',1)[0]
         if path=='/healthz':
-            return self.send_data({'ok':True,'service':'scholarmind-ai','version':'2.1'})
+            return self.send_data({'ok':True,'service':'scholarmind-ai','version':'2.2'})
         if path in STATIC:
             typ, rel = STATIC[path]
             f=ROOT/rel
@@ -343,6 +369,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path=='/extract': r=extract(d['file'])
             elif self.path=='/papers': r=papers(d['query'])
             elif self.path=='/ai': r=ai(d)
+            elif self.path=='/test-model': r=test_model(d)
             elif self.path=='/library': r=library(d)
             elif self.path=='/stats': r=csv_stats(d)
             elif self.path=='/export': r=export_document(d)

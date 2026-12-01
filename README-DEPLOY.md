@@ -1,6 +1,7 @@
-# ScholarMind AI Ultimate v2.1 — Deployment Pack
+# ScholarMind AI Ultimate v2.2 — Deployment Pack
 
 Deploy target: **https://shcolarmindai.cc.cd**
+(confirm the spelling in DNSHE — `shcolarmindai` vs `scholarmindai` — before pointing DNS.)
 
 This pack is the user's original app, unchanged in features, plus only
 what a public deployment needs:
@@ -15,7 +16,13 @@ what a public deployment needs:
     Without it, the app behaves exactly as the original.
   - `GET /healthz`, security headers, login rate-limiting (5/min/IP)
 - `index.html` — original UI + logo untouched, plus PWA tags and
-  service-worker registration only
+  service-worker registration, and v2.2 model presets in Settings:
+  OpenAI, DeepSeek, Qwen, Gemini, Groq and OpenRouter (incl. Claude
+  via OpenRouter), each with its endpoint and model list. Keys are
+  entered by the user, saved per provider in the browser only
+  (localStorage), and a Test connection button calls the new
+  `POST /test-model` endpoint (one short call). A Custom model
+  option accepts any exact model ID.
 - `manifest.webmanifest` + `sw.js` — installable PWA, standalone display
 - `assets/icon-192.png` / `icon-512.png` — resized from the official
   `scholarmind-icon.png` (512×512). Original logo files untouched.

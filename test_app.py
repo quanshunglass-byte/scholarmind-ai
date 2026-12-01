@@ -38,6 +38,14 @@ class Tests(unittest.TestCase):
         with patch.object(app,'papers',return_value=refs),patch.object(app,'request_json',return_value={'choices':[{'message':{'content':'OK'}}]}) as mock:
             r=app.ai({'config':{'endpoint':'https://example.com/api','model':'mock'},'prompt':'research','paper_query':'marketing'})
             self.assertEqual(r['references'],refs);self.assertIn('Mock paper',str(mock.call_args))
+    def test_test_model(self):
+        with patch.object(app,'request_json',return_value={'choices':[{'message':{'content':'OK'}}]}) as mock:
+            r=app.test_model({'config':{'endpoint':'https://example.com/v1/chat/completions','model':'mock','key':'k'}})
+            self.assertEqual(r['answer'],'OK');self.assertEqual(r['model'],'mock');mock.assert_called_once()
+        with patch.object(app,'request_json',return_value={'choices':[{'message':{'content':'OK'}}]}) as mock:
+            app.test_model({'config':{'endpoint':'https://openrouter.ai/api/v1/chat/completions','model':'mock','key':'k'}})
+            self.assertEqual(mock.call_args[0][2].get('HTTP-Referer'),'https://shcolarmindai.cc.cd')
+        with self.assertRaises(ValueError):app.test_model({'config':{'endpoint':'http://example.com/api','model':'x'}})
     def test_invalid_endpoint(self):
         with self.assertRaises(ValueError):app.ai({'config':{'endpoint':'http://example.com/api','model':'x'}})
     def test_exports(self):
